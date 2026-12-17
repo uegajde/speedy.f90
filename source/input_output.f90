@@ -11,6 +11,9 @@ module input_output
     private
     public output, load_boundary_file
 
+    !> Registered HDF5 filter ID for Zstandard compression
+    integer, parameter :: H5Z_FILTER_ZSTD = 32015
+
     !> Interface for reading boundary files.
     interface load_boundary_file
         module procedure load_boundary_file_2d
@@ -242,9 +245,12 @@ contains
             ! Shuffle + deflate (zlib)
             call check(nf90_def_var_deflate(ncid, varid, 1, 1, compression_level))
         case ('zstd')
-            ! Shuffle only (deflate off), then Zstandard filter
+            ! Shuffle only (deflate off), then Zstandard via the generic HDF5 filter
+            ! interface (registered filter ID 32015, one parameter: compression level).
+            ! This avoids requiring netCDF-Fortran >= 4.6 / netCDF-C built with zstd;
+            ! only the HDF5 zstd filter plugin is needed at run time.
             call check(nf90_def_var_deflate(ncid, varid, 1, 0, 0))
-            call check(nf90_def_var_zstandard(ncid, varid, compression_level))
+            call check(nf90_def_var_filter(ncid, varid, H5Z_FILTER_ZSTD, 1, [compression_level]))
         end select
     end subroutine
 
