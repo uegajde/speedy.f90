@@ -131,8 +131,8 @@ contains
         write (time_template(24:25),'(i2.2)') start_datetime%hour
         write (time_template(27:28),'(i2.2)') start_datetime%minute
 
-        ! Create NetCDF output file
-        call check(nf90_create(file_name, nf90_clobber, ncid))
+        ! Create NetCDF-4 (HDF5) output file
+        call check(nf90_create(file_name, ior(nf90_clobber, nf90_netcdf4), ncid))
 
         ! Define time
         call check(nf90_def_dim(ncid, "time", nf90_unlimited, timedim))
@@ -171,6 +171,14 @@ contains
         call check(nf90_def_var(ncid, "ps", nf90_real4, (/ londim, latdim, timedim /), psvar))
         call check(nf90_put_att(ncid, psvar, "long_name", "surface_air_pressure"))
         call check(nf90_put_att(ncid, psvar, "units", "Pa"))
+
+        ! Apply compression (no-op when output_compression = 'none')
+        call set_compression(ncid, uvar,   (/ ix, il, kx, 1 /))
+        call set_compression(ncid, vvar,   (/ ix, il, kx, 1 /))
+        call set_compression(ncid, tvar,   (/ ix, il, kx, 1 /))
+        call set_compression(ncid, qvar,   (/ ix, il, kx, 1 /))
+        call set_compression(ncid, phivar, (/ ix, il, kx, 1 /))
+        call set_compression(ncid, psvar,  (/ ix, il, 1 /))
 
         call check(nf90_enddef(ncid))
 
@@ -214,6 +222,30 @@ contains
         call check(nf90_put_var(ncid, psvar, ps_out, (/ 1, 1, 1 /)))
 
         call check(nf90_close(ncid))
+    end subroutine
+
+    !> Sets chunking and compression filters for a variable according to the
+    !  namelist options output_compression and compression_level. The shuffle
+    !  filter is always enabled when compressing. Must be called in define mode.
+    subroutine set_compression(ncid, varid, chunks)
+        integer, intent(in) :: ncid      !! NetCDF file ID
+        integer, intent(in) :: varid     !! Variable ID
+        integer, intent(in) :: chunks(:) !! Chunk sizes (one per dimension)
+
+        if (trim(output_compression) == 'none') return
+
+        ! One chunk per output snapshot (i.e. whole field for one time)
+        call check(nf90_def_var_chunking(ncid, varid, nf90_chunked, chunks))
+
+        select case (trim(output_compression))
+        case ('deflate')
+            ! Shuffle + deflate (zlib)
+            call check(nf90_def_var_deflate(ncid, varid, 1, 1, compression_level))
+        case ('zstd')
+            ! Shuffle only (deflate off), then Zstandard filter
+            call check(nf90_def_var_deflate(ncid, varid, 1, 0, 0))
+            call check(nf90_def_var_zstandard(ncid, varid, compression_level))
+        end select
     end subroutine
 
     !> Handles any errors from the NetCDF API.

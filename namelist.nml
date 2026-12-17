@@ -1,8 +1,13 @@
 ! nsteps_out = model variables are output every nsteps_out timesteps
 ! nstdia     = model diagnostics are printed every nstdia timesteps
+! output_compression  = NetCDF-4 output compression: 'none' (default), 'deflate' (zlib)
+!                       or 'zstd' (Zstandard); shuffle filter is always on when compressing
+! compression_level   = deflate: 1-9, zstd: 1-22 (ignored when 'none')
 &params
 nsteps_out = 1
 nstdia     = 180
+output_compression  = 'none'
+compression_level   = 4
 /
 ! start_datetime = the start datetime of the model integration
 ! end_datetime   = the end datetime of the model integration

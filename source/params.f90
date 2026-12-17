@@ -9,6 +9,7 @@ module params
     private
     public trunc, ix, iy, il, kx, nx, mx, ntr
     public nsteps, nstdia, nsteps_out, iseasc, nstrad, sppt_on, issty0, delt, rob, wil, alph
+    public output_compression, compression_level
     public initialize_params
 
     ! =========================================================================
@@ -49,15 +50,21 @@ module params
     integer :: nstdia     !! Period (number of steps) for diagnostic print-out
     integer :: nsteps_out !! Number of time steps between outputs
 
+    ! NetCDF output compression settings
+    character(len=8) :: output_compression  !! 'none', 'deflate' or 'zstd'
+    integer          :: compression_level   !! deflate: 1-9, zstd: 1-22
+
 contains
     !> Initializes user-defined parameters from namelist file.
     subroutine initialize_params
-        namelist /params/ nsteps_out, nstdia
+        namelist /params/ nsteps_out, nstdia, output_compression, compression_level
         logical :: namelist_file_exists
 
         ! Set default values
         nsteps_out = 1
         nstdia = 36*5
+        output_compression  = 'none'
+        compression_level   = 4
 
         ! Read namelist file, if it exists
         inquire(file="namelist.nml", exist=namelist_file_exists)
@@ -70,5 +77,29 @@ contains
         ! Print values to screen
         write (*,'(A,I5)') 'nsteps_out (frequency of output)  = ', nsteps_out
         write (*,'(A,I5)') 'nstdia (frequency of diagnostics) = ', nstdia
+
+        ! Validate output compression settings
+        select case (trim(output_compression))
+        case ('none')
+        case ('deflate')
+            if (compression_level < 1 .or. compression_level > 9) then
+                print *, 'Error: compression_level for deflate must be in 1-9'
+                stop
+            end if
+        case ('zstd')
+            if (compression_level < 1 .or. compression_level > 22) then
+                print *, 'Error: compression_level for zstd must be in 1-22'
+                stop
+            end if
+        case default
+            print *, 'Error: output_compression must be none, deflate or zstd, got: ', &
+                & trim(output_compression)
+            stop
+        end select
+
+        write (*,'(A,A)') 'output_compression                = ', trim(output_compression)
+        if (trim(output_compression) /= 'none') then
+            write (*,'(A,I5)') 'compression_level                 = ', compression_level
+        end if
     end subroutine
 end module
