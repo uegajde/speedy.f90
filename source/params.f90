@@ -63,8 +63,8 @@ contains
         ! Set default values
         nsteps_out = 1
         nstdia = 36*5
-        output_compression  = 'none'
-        compression_level   = 4
+        output_compression  = 'zstd'
+        compression_level   = 1
 
         ! Read namelist file, if it exists
         inquire(file="namelist.nml", exist=namelist_file_exists)
