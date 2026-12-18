@@ -15,7 +15,7 @@ profile : base_target
 BASE=-fconvert=swap -Wall
 
 # Optimisation flags (disabled for debugging, profiling etc.)
-OPT=-Ofast
+OPT=-Ofast -march=native
 
 # # Location of NetCDF module (netcdf.mod)
 INC=-I$(NETCDF)/include
